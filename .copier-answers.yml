@@ -1,0 +1,12 @@
+# Changes here will be overwritten by Copier; NEVER EDIT MANUALLY
+_commit: 2025.05.02-28-g094de8b
+_src_path: gh:scientific-python/cookie
+backend: skbuild
+email: mjerdee@umich.edu
+full_name: Max Jerdee
+license: MIT
+org: maxjerdee
+project_name: margin-matrices
+project_short_description: Count and sample integer matrices with given matrices
+url: https://github.com/maxjerdee/margin-matrices
+vcs: true
