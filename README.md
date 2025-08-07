@@ -3,7 +3,7 @@
 [![Documentation Status][rtd-badge]][rtd-link]
 [![PyPI version][pypi-version]][pypi-link]
 [![PyPI platforms][pypi-platforms]][pypi-link]
-[![codecov][codecov-badge]][codecov-link]
+<!-- [![codecov][codecov-badge]][codecov-link] -->
 
 <!-- SPHINX-START -->
 
@@ -28,12 +28,12 @@
 
 This package provides tools to count and sample integer matrices with given margins, or equivalently networks with given degree sequences. We can also impose a variety of additional constraints on the matrices, such as:
 - Matrix symmetry (directed vs undirected graphs).
-- Binary matrices (only simple graphs).
+- Binary matrices (simple graphs).
 - Fixed total sum of diagonal entries (number of self edges).
 - Fixed sum of entries in blocks of matrix (number of edges between prescribed groups).
-- Dirichlet-multinomial weighting of matrices (control heterogeneity of entries).
+- Dirichlet-multinomial matrix weighting (entry heterogeneity).
 
-The methods implemented are based upon the moment-matching arguments described in [Jerdee, Kirkley, Newman (2022)](https://arxiv.org/abs/2209.14869).
+The implemented methods are based upon the moment-matching arguments described in [Jerdee, Kirkley, Newman (2022)](https://arxiv.org/abs/2209.14869).
 
 ## Installation
 
@@ -43,7 +43,7 @@ The methods implemented are based upon the moment-matching arguments described i
 pip install margin-matrices
 ```
 
-or be built locally by running
+or built locally by cloning [this repository](https://github.com/maxjerdee/margin-matrices) and running
 
 ```bash
 pip install .
@@ -61,39 +61,35 @@ import margin_matrices as mm
 
 Note that this is not `import margin-matrices`.
 
-Once installed, the package can be used to count and sample matrices. For example, we can rapidly estimate the (log) number of symmetric non-negative integer matrices with particular row_sums as
+We can rapidly estimate the number of non-negative integer matrices with particular row and column sums as
 
 ```python
 row_sums = [3, 3, 2, 2, 2]
-log_estimate = mm.log_estimate(row_sums)
-print(log_estimate) # 4.741
+column_sums = [2, 2, 2, 2, 2, 1, 1]
+log_estimate = mm.log_estimate(row_sums, column_sums)
+print(log_estimate) # TODO: add example output
 ```
 
 Given more time, we can also converge to the true number of such matrices
 
 ```python
-log_count, log_count_err = mm.log_count(row_sums)
-print(f"{log_count} ± {log_count_err}") # 4.849 ± 0.006
+log_count, log_count_err = mm.log_count(row_sums, column_sums)
+print(f"{log_count} ± {log_count_err}") # TODO: add example output
 ```
 
 We can also obtain samples from the space of such matrices 
 
 ```python
-samples = mm.sample(row_sums)
+samples = mm.sample(row_sums, column_sums, n_samples=5)
 print(samples[0]) 
-# [[0 1 1 1 0]
-#  [1 0 1 1 0]
-#  [1 1 0 0 0]
-#  [1 1 0 0 0]
-#  [0 0 0 0 0]]
+# TODO: add example output
 ```
 
-We can similarly explore spaces of matrices under further constraints. For example, the number of asymmetric binary matrices with given row and column sums
+We can similarly explore spaces of matrices under further constraints. For example, the number of binary symmetric matrices with given row sums (or simple graphs of given degree sequence)
 
 ```python
-row_sums = [3, 3, 2, 2, 2]
-col_sums = [2, 2, 2, 2, 2, 1, 1]
-log_count, log_count_err = mm.log_count(row_sums, col_sums)
+row_sums = [3, 3, 2, 2, 2, 1, 1]
+log_count, log_count_err = mm.log_count(row_sums, binary_matrix=True)
 print(f"{log_count} ± {log_count_err}") # TODO: add example output
 ```
 

@@ -7,6 +7,6 @@ full_name: Max Jerdee
 license: MIT
 org: maxjerdee
 project_name: margin-matrices
-project_short_description: Count and sample integer matrices with given matrices
+project_short_description: Count and sample integer matrices with given margins
 url: https://github.com/maxjerdee/margin-matrices
 vcs: true

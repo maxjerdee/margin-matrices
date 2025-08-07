@@ -8,7 +8,7 @@ name = "margin-matrices"
 authors = [
   { name = "Max Jerdee", email = "mjerdee@umich.edu" },
 ]
-description = "Count and sample integer matrices with given matrices"
+description = "Count and sample integer matrices with given margins"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]

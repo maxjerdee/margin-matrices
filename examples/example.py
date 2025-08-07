@@ -3,7 +3,7 @@
 import margin_matrices as mm
 
 # We can rapidly estimate the (log) number of symmetric non-negative integer 
-# matrices with particular row_sums as
+# matrices with particular row sums (and even diagonal entries) as
 
 row_sums = [3, 3, 2, 2, 2]
 log_estimate = mm.log_estimate(row_sums)
