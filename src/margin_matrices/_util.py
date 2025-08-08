@@ -229,4 +229,32 @@ def _gale_ryser_check(row_sums: np.array, column_sums: np.array) -> bool:
     return True
 
 
+def _sample_DM_vector(total: int, length: int, alpha: float = 1, seed: int | None = None) -> np.ndarray:
+    """Sample a vector from the symmetric Dirichlet-multinomial distribution.
+
+    Parameters
+    ----------
+    total : int
+        The total sum of the vector.
+    length : int
+        The length of the vector.
+    alpha : float, optional
+        The Dirichlet-multinomial concentration parameter. Defaults to 1.
+    seed : int, optional
+        Seed for the random number generator, defaults to None.
+
+    Returns
+    -------
+    np.ndarray
+        A sampled vector from the Dirichlet-multinomial distribution.
+    """
+    if total < 0 or length <= 0 or alpha <= 0:
+        raise ValueError("Total and alpha must be non-negative and length must be positive.")
+
+    rng = np.random.default_rng(seed)
+    if total == 0:
+        return np.zeros(length, dtype=np.int64)
+    counts = rng.multinomial(total, rng.dirichlet([alpha] * length))
+
+    return counts
 

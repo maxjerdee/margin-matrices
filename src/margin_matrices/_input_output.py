@@ -12,6 +12,16 @@ from ._util import _log_factorial, _log_factorial2, _erdos_gallai_check, _gale_r
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
+def _check_int(value: int | float, name: str) -> None:
+    """Check if a value is an integer or can be converted to an integer."""
+    if not isinstance(value, int):
+        try:
+            value_int = int(value)
+            if value_int != value:
+                raise ValueError(f"{name} must be an integer.")
+            value = value_int
+        except ValueError:
+            raise ValueError(f"{name} must be an integer.")
 
 def _check_arguments(
     row_sums: list[int],
@@ -87,11 +97,23 @@ def _check_arguments(
         Whether to print details of calculation. Defaults to False.
     """
     
+    if verbose:
+        logger.info(f"Checking arguments row_sums = {row_sums}, column_sums = {column_sums}, alpha = {alpha}, binary_matrix = {binary_matrix}, diagonal_sum = {diagonal_sum}, index_partition = {index_partition}, block_sums = {block_sums}, block_diagonal_sums = {block_diagonal_sums}")
 
     # Checking variables that define the space of matrices
     if not isinstance(row_sums, (list, np.ndarray)):
         raise TypeError("row_sums must be a list or numpy array of non-negative integers.")
-    if not all(isinstance(x, int) and x >= 0 for x in row_sums):
+    # Check/convert the type of the entries of row_sums to int
+    for i in range(len(row_sums)):
+        if not isinstance(row_sums[i], int):
+            try:
+                row_sums_i_int = int(row_sums[i])
+                if row_sums_i_int != row_sums[i]:
+                    raise ValueError("row_sums must contain integers.")
+                row_sums[i] = row_sums_i_int
+            except:
+                raise ValueError("row_sums must contain integers.")
+    if not all(x >= 0 for x in row_sums):
         raise ValueError("row_sums must contain non-negative integers.")
     if not isinstance(binary_matrix, bool):
         raise TypeError("binary_matrix must be a boolean.")
@@ -100,8 +122,7 @@ def _check_arguments(
             if any(x > len(row_sums) - 1 for x in row_sums):
                 raise ValueError("For symmetric binary matrices, entries of row_sums cannot exceed the number of rows minus one.")
         if diagonal_sum is not None:
-            if not isinstance(diagonal_sum, int):
-                raise TypeError("diagonal_sum must be an integer or None.")
+            _check_int(diagonal_sum, "diagonal_sum")
             if diagonal_sum < 0:
                 raise ValueError("diagonal_sum must be non-negative.")
             if diagonal_sum % 2 != 0:
@@ -137,7 +158,17 @@ def _check_arguments(
     else: # Asymmetric matrices
         if not isinstance(column_sums, (list, np.ndarray)):
             raise TypeError("column_sums must be a list or numpy array of non-negative integers.")
-        if not all(isinstance(x, int) and x >= 0 for x in column_sums):
+        # Check/convert the type of the entries of column_sums to int
+        for i in range(len(column_sums)):
+            if not isinstance(column_sums[i], int):
+                try:
+                    column_sums_i_int = int(column_sums[i])
+                    if column_sums_i_int != column_sums[i]:
+                        raise ValueError("column_sums must contain integers.")
+                    column_sums[i] = column_sums_i_int
+                except:
+                    raise ValueError("column_sums must contain integers.")
+        if not all(x >= 0 for x in column_sums):
             raise ValueError("column_sums must contain non-negative integers.")
         # Check that the row sums and column sums are compatible
         if sum(row_sums) != sum(column_sums):
@@ -156,21 +187,24 @@ def _check_arguments(
     
     # Checking other parameters
     if not isinstance(alpha, (int, float)):
-        raise TypeError("alpha must be a positive number.")
+        raise TypeError("alpha must be a float or integer.")
     if alpha <= 0:
         raise ValueError("alpha must be positive.") # TODO: Include support for alpha = 0.
-    if not isinstance(max_samples, int) or max_samples <= 0:
+    _check_int(max_samples, "max_samples")
+    if max_samples <= 0:
         raise ValueError("max_samples must be a positive integer.")
-    if not isinstance(n_samples, int) or n_samples <= 0:
+    _check_int(n_samples, "n_samples")
+    if n_samples <= 0:
         raise ValueError("n_samples must be a positive integer.")
-    if not isinstance(iterations_per_sample, int) or iterations_per_sample <= 0:
+    _check_int(iterations_per_sample, "iterations_per_sample")
+    if iterations_per_sample <= 0:
         raise ValueError("iterations_per_sample must be a positive integer.")
     if not isinstance(error_target, (int, float)) or error_target <= 0:
         raise ValueError("error_target must be a positive number.")
     if not isinstance(timeout, (int, float)) or timeout <= 0:
         raise ValueError("timeout must be a positive number.")
-    if seed is not None and not isinstance(seed, int):
-        raise TypeError("seed must be an integer or None.")
+    if seed is not None:
+        _check_int(seed, "seed")
     if not isinstance(force_second_order, bool):
         raise TypeError("force_second_order must be a boolean.")
     if not isinstance(allow_pseudo, bool):
