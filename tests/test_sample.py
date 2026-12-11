@@ -4,22 +4,22 @@ import numpy as np
 import pytest
 
 from margin_matrices._util import _log_sum_exp
-from margin_matrices import sample
+from margin_matrices import samples
 
 # sample_symmetric_matrix
 
 
 def test_sample_symmetric_matrix():
     # Note that this is a random test and the results may vary.
-    samples = []
+    samples_taken = []
     entropies = []
     log_correlators = []
 
     num_samples = 1000
 
     for _ in range(num_samples):
-        sampled_matrix, entropy = sample([20, 11, 3], importance_sample=True)
-        samples.append(sampled_matrix)
+        sampled_matrix, entropy = samples([20, 11, 3], importance_sample=True)[0]
+        samples_taken.append(sampled_matrix)
         entropies.append(entropy)
         val = sampled_matrix[0, 1] * sampled_matrix[1, 2]
         if val == 0:

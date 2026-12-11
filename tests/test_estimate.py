@@ -10,6 +10,9 @@ from margin_matrices.estimate import (
     _symmetric_block_log_total_weight,
     _symmetric_block_variance,
     _variance_to_alpha,
+    _symmetric_block_third_central_moment,
+    _asymmetric_block_third_central_moment,
+    _variance_third_central_moment_to_alpha_plus_minus,
     log_estimate,
 )
 
@@ -136,6 +139,57 @@ def test__variance_to_alpha():
     # allow_pseudo = False
     assert _variance_to_alpha(10, 200, 10, allow_pseudo=False) > 100000
 
+
+def test__symmetric_block_third_central_moment():
+    # binary_matrix = False, diagonal_sum = None
+    assert _symmetric_block_third_central_moment(4, 4, alpha=1.5) == pytest.approx(
+        0.7125, 0.001
+    )
+    # binary_matrix = False, diagonal_sum
+    assert _symmetric_block_third_central_moment(
+        10, 3, diagonal_sum=4, alpha=1.5
+    ) == pytest.approx(1.34214, 0.001)
+    # binary_matrix = True
+    assert _symmetric_block_third_central_moment(8, 6, binary_matrix=True) == pytest.approx(
+        0.125356, 0.001
+    )
+
+
+def test__asymmetric_block_third_central_moment():
+    # binary_matrix = False, column_sums = None
+    assert _asymmetric_block_third_central_moment(
+        5, 4, 3, column_sums=None, alpha=1.5
+    ) == pytest.approx(0.794408, 0.001)
+    # binary_matrix = False, column_sums
+    assert _asymmetric_block_third_central_moment(
+        3, 4, 2, column_sums=[2, 1], alpha=1.5
+    ) == pytest.approx(0.361607, 0.001)
+    # binary_matrix = True, column_sums = None
+    assert _asymmetric_block_third_central_moment(
+        5, 4, 3, binary_matrix=True
+    ) == pytest.approx(0.0596591, 0.001)
+    # binary_matrix = True, column_sums
+    assert _asymmetric_block_third_central_moment(
+        3, 4, 2, column_sums=[2, 1], alpha=1.5, binary_matrix=True
+    ) == pytest.approx(0.09375, 0.001)
+
+
+def test__variance_third_central_moment_to_alpha_plus_minus():
+    # Test the variance_third_central_moment_to_alpha_plus_minus function
+    alpha_plus_true = 1.17885 
+    alpha_minus_true = 1.13435
+    alpha_plus, alpha_minus = _variance_third_central_moment_to_alpha_plus_minus(
+        2.125, 2.625, 6, 4
+    )
+    assert alpha_plus == pytest.approx(alpha_plus_true, 0.001)
+    assert alpha_minus == pytest.approx(alpha_minus_true, 0.001)
+    # assert _variance_third_central_moment_to_alpha_plus_minus(
+    #     10, 200, 10, 5
+    # ) == pytest.approx(-44.875, 0.001)
+    # # allow_pseudo = False
+    # assert _variance_third_central_moment_to_alpha_plus_minus(
+    #     10, 200, 10, 5, allow_pseudo=False
+    # ) > 100000
 
 def test__symmetric_block_log_total_weight():
     # binary_matrix = False, diagonal_sum = None

@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import logging
-import time
 
 import numpy as np
 from numpy.typing import ArrayLike
@@ -10,12 +9,14 @@ from numpy.typing import ArrayLike
 from ._input_output import _check_arguments, _hardcoded_count_check
 from .sample_symmetric import sample_symmetric
 from .sample_symmetric_binary import sample_symmetric_binary
+
 # from .sample_asymmetric import sample_asymmetric
 # from .sample_asymmetric_binary import sample_asymmetric_binary
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
 
 def _importance_sample(
     row_sums: list[int],
@@ -25,12 +26,12 @@ def _importance_sample(
     diagonal_sum: int | None = None,
     alpha: float = 1.0,
     seed: int | None = None,
-    timeout: float = 60.0, 
+    timeout: float = 60.0,
     verbose: bool = False,
 ) -> tuple[float, float]:
     """
-    Sequentially importance sample a single matrix with given margins. 
-    This generates independent samples approximately from the specified distribution. 
+    Sequentially importance sample a single matrix with given margins.
+    This generates independent samples approximately from the specified distribution.
     The true sampling entropy (minus log probability) is returned as the second element of the tuple.
 
     Parameters
@@ -43,7 +44,7 @@ def _importance_sample(
     binary_matrix : bool, optional
         Whether the matrix is binary (0 or 1) instead of non-negative integer valued.
     diagonal_sum : int | None, optional
-        Sum of the diagonal elements of the matrix. 
+        Sum of the diagonal elements of the matrix.
         Defaults to None, meaning no constraint on the diagonal.
     alpha : float, optional
         Dirichlet-multinomial parameter greater than or equal to 0 to weigh the matrices in the sum.
@@ -61,7 +62,7 @@ def _importance_sample(
         A sampled matrix and the minus log probability (entropy) that matrix was sampled.
 
     """
-    
+
     # Convert inputs to be read by the C++ code
     diagonal_sum = (
         diagonal_sum if diagonal_sum is not None else -1
@@ -73,22 +74,23 @@ def _importance_sample(
     # TODO: Pass timeout to C++ code and have it stop if it exceeds the timeout
 
     # Call the appropriate C++ sampling function
-    if column_sums is None: # Symmetric matrices
-        if binary_matrix: # Binary matrices
+    if column_sums is None:  # Symmetric matrices
+        if binary_matrix:  # Binary matrices
             return sample_symmetric_binary(row_sums, seed, verbose)
-        else: # Non-negative integer valued matrices
-            return sample_symmetric(row_sums, diagonal_sum, alpha, seed, verbose)
-    else: # Non-symmetric matrices
-        raise NotImplementedError(
-            "Sampling non-symmetric matrices is not implemented yet. "
-            "Please use the symmetric sampling functions."
-        )
-        # if binary_matrix: 
-        #     return sample_asymmetric_binary(row_sums, column_sums, seed)
-        # else: 
-        #     return sample_asymmetric(row_sums, column_sums, alpha, seed)
+        # Non-negative integer valued matrices
+        return sample_symmetric(row_sums, diagonal_sum, alpha, seed, verbose)
+    # Non-symmetric matrices
+    raise NotImplementedError(
+        "Sampling non-symmetric matrices is not implemented yet. "
+        "Please use the symmetric sampling functions."
+    )
+    # if binary_matrix:
+    #     return sample_asymmetric_binary(row_sums, column_sums, seed)
+    # else:
+    #     return sample_asymmetric(row_sums, column_sums, alpha, seed)
 
-def _MCMC_sample(
+
+def _MCMC_samples(
     initial_matrix: ArrayLike,
     row_sums: list[int],
     column_sums: list[int] | None = None,
@@ -99,7 +101,7 @@ def _MCMC_sample(
     n_samples: int = 1,
     iterations_per_sample: int = 1000,
     seed: int | None = None,
-    timeout: float = 60.0, 
+    timeout: float = 60.0,
     verbose: bool = False,
 ) -> ArrayLike:
     """
@@ -118,7 +120,7 @@ def _MCMC_sample(
     binary_matrix : bool, optional
         Whether the matrix is binary (0 or 1) instead of non-negative integer valued.
     diagonal_sum : int | None, optional
-        Sum of the diagonal elements of the matrix. 
+        Sum of the diagonal elements of the matrix.
         Defaults to None, meaning no constraint on the diagonal.
     alpha : float, optional
         Dirichlet-multinomial parameter greater than or equal to 0 to weigh the matrices in the sum.
@@ -138,10 +140,10 @@ def _MCMC_sample(
 
     # TODO: Code up the MCMC sampling procedure (in c++) and wrap it here.
 
-    return initial_matrix
+    return [initial_matrix]
 
 
-def sample(
+def samples(
     row_sums: list[int],
     column_sums: list[int] | None = None,
     *,
@@ -152,13 +154,13 @@ def sample(
     iterations_per_sample: int = 1000,
     importance_sample: bool = False,
     seed: int | None = None,
-    timeout: float = 60.0, 
+    timeout: float = 60.0,
     verbose: bool = False,
-) -> tuple[ArrayLike, float | tuple[float, float]]:
+) -> ArrayLike[ArrayLike] | ArrayLike[tuple[ArrayLike, float]]:
     """
     Sample non-negative integer matrices with given margins.
-    Not available for block sum constraints. 
-    
+    Not available for block sum constraints.
+
     Parameters
     ----------
     row_sums : list[int] | ArrayLike
@@ -169,7 +171,7 @@ def sample(
     binary_matrix : bool, optional
         Whether the matrix is binary (0 or 1) instead of non-negative integer valued.
     diagonal_sum : int | None, optional
-        Sum of the diagonal elements of the matrix. 
+        Sum of the diagonal elements of the matrix.
         Defaults to None, meaning no constraint on the diagonal.
     alpha : float, optional
         Dirichlet-multinomial parameter greater than or equal to 0 to weigh the matrices in the sum.
@@ -188,6 +190,13 @@ def sample(
         Timeout in seconds. Defaults to 60.0.
     verbose : bool, optional
         Whether to print details of calculation. Defaults to False.
+
+    Returns
+    -------
+    tuple of (ArrayLike, float | tuple[float, float])
+        If `importance_sample` is True, returns a tuple of sampled matrices and their log probabilities.
+        If `importance_sample` is False, returns only the sampled matrices.
+
     """
 
     # Check input validity
@@ -216,20 +225,17 @@ def sample(
         alpha=alpha,
         verbose=verbose,
     )
-    if hardcoded_result is not None:
-        if hardcoded_result == float("-inf"):
-            # Show the reason for the impossibility
-            _hardcoded_count_check(
-                row_sums,
-                column_sums=column_sums,
-                binary_matrix=binary_matrix,
-                diagonal_sum=diagonal_sum,
-                alpha=alpha,
-                verbose=True, # Logs error
-            )
-            raise ValueError(
-                "No matrices are possible with the given conditions."
-            )
+    if hardcoded_result is not None and hardcoded_result == float("-inf"):
+        # Show the reason for the impossibility
+        _hardcoded_count_check(
+            row_sums,
+            column_sums=column_sums,
+            binary_matrix=binary_matrix,
+            diagonal_sum=diagonal_sum,
+            alpha=alpha,
+            verbose=True,  # Logs error
+        )
+        raise ValueError("No matrices are possible with the given conditions.")
 
     # Get an initial importance sample to seed the MCMC process
     initial_matrix, entropy = _importance_sample(
@@ -243,7 +249,7 @@ def sample(
         verbose=verbose,
     )
 
-    # When alpha = infty and there is no block sum constraint, give a warning that simple stub matching is an efficient way to produce such a sample, although not implemented in this package. 
+    # When alpha = infty and there is no block sum constraint, give a warning that simple stub matching is an efficient way to produce such a sample, although not implemented in this package.
     if verbose and alpha == float("inf") and binary_matrix:
         logger.warning(
             "When alpha is infinity (multinomial distribution), stub matching can be used to efficiently sample the distribution, but is not implemented in this package."
@@ -251,7 +257,7 @@ def sample(
         # TODO: Implement stub matching sampling
 
     # Get samples
-    if importance_sample: # All importance samples
+    if importance_sample:  # All importance samples
         sample_entropy_tuples = [(initial_matrix, entropy)]
         for _ in range(n_samples - 1):
             sample, log_prob = _importance_sample(
@@ -265,20 +271,18 @@ def sample(
                 verbose=verbose,
             )
             sample_entropy_tuples.append((sample, log_prob))
-
         return sample_entropy_tuples
-    else: # MCMC samples, initialized from importance sample
-        samples = _MCMC_sample(
-            initial_matrix=initial_matrix,
-            row_sums=row_sums,
-            column_sums=column_sums,
-            binary_matrix=binary_matrix,
-            diagonal_sum=diagonal_sum,
-            alpha=alpha,
-            n_samples=n_samples,
-            iterations_per_sample=iterations_per_sample,
-            seed=seed,
-            timeout=timeout,
-            verbose=verbose,
-        )
-        return samples
+    # MCMC samples, initialized from importance sample
+    return _MCMC_samples(
+        initial_matrix=initial_matrix,
+        row_sums=row_sums,
+        column_sums=column_sums,
+        binary_matrix=binary_matrix,
+        diagonal_sum=diagonal_sum,
+        alpha=alpha,
+        n_samples=n_samples,
+        iterations_per_sample=iterations_per_sample,
+        seed=seed,
+        timeout=timeout,
+        verbose=verbose,
+    )

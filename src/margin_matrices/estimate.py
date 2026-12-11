@@ -2,13 +2,12 @@
 from __future__ import annotations
 
 import logging
-import time
 
 import numpy as np
 from numpy.typing import ArrayLike
 
-from ._input_output import _check_arguments, _simplify_input, _hardcoded_count_check
-from ._util import _log_c, _log_binom, _log_P_dirichlet_multinomial, _log_sum_exp
+from ._input_output import _check_arguments, _hardcoded_count_check, _simplify_input
+from ._util import _log_binom, _log_c, _log_P_dirichlet_multinomial, _log_sum_exp
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -163,12 +162,213 @@ def _variance_to_alpha(
     if not allow_pseudo and alpha < 0:
         if verbose:
             logger.warning(
-                "Moment-matching alpha is negative, which is not a valid Dirichlet-Multinomial parameter. Returning infinity."
+                f"Moment-matching alpha = {alpha:.3f} is negative, which is not a valid Dirichlet-Multinomial parameter. Returning infinity."
             )
         # alpha = inf is the closest we can get to matching the variance
         return float("inf")
 
     return alpha
+
+def _symmetric_block_third_central_moment(
+    total: int,
+    length: int,
+    *,
+    diagonal_sum: int | None = None,
+    alpha: float = 1.0,
+    binary_matrix: bool = False,
+) -> float:
+    """
+    Third central moment of each row sum entry for a symmetric length x length block with given total and alpha Dirichlet-multinomial weight.
+
+    Parameters
+    ----------
+    total : int
+        Total sum of the block. Must be even.
+    length : int
+        Block is length x length.
+    diagonal_sum : int or None, optional
+        Sum of the diagonal elements. If None, no constraint is applied.
+    alpha : float, optional
+        Dirichlet-multinomial parameter for weighting the matrices in the sum. Defaults to 1.0.
+    binary_matrix : bool, optional
+        Whether the matrix is binary (0 or 1) instead of non-negative integer valued.
+
+    Returns
+    -------
+    float
+        Third central moment of each row sum entry
+    """
+    assert total % 2 == 0, "Total must be even for symmetric matrices."
+
+    if not binary_matrix:  # Non-negative integer matrix
+        if diagonal_sum is None:  # Unconstrained diagonal
+            return (
+                ((8 - 10 * length + length**2 + length**3) * total *
+                  (alpha**2 * length**2 * (1 + length)**2 +
+                   3 * alpha * length * (1 + length) * total + 2 * total**2)) /
+                 (length**3 * (1 + length) * (2 + alpha * length + alpha * length**2) * (4 + alpha * length + alpha * length**2))
+            )
+        else: # Constrained diagonal
+            return (
+                (2 * diagonal_sum * (-1 + length)**2 * (diagonal_sum + alpha * length) * 
+                (diagonal_sum + 2 * alpha * length) * (2 - 3 * length + length**2) * 
+                (2 - alpha * length + alpha * length**2) * (4 - alpha * length + alpha * length**2) + 
+                8 * (-3 + length) * (-2 + length) * (1 + alpha * length) * (2 + alpha * length) * 
+                (-diagonal_sum + total) * (-diagonal_sum + alpha * (-1 + length) * length + total) * 
+                (alpha * (-1 + length) * length + 2 * (-diagonal_sum + total)) - 
+                6 * (-2 + length) * (1 + alpha * length) * (2 + alpha * length) * 
+                (-4 - length + length**2) * (-diagonal_sum + total) * 
+                (-diagonal_sum + alpha * (-1 + length) * length + total) * 
+                (alpha * (-1 + length) * length + 2 * (-diagonal_sum + total)) + 
+                (1 + alpha * length) * (2 + alpha * length) * 
+                (8 + 6 * length - 5 * length**2 - 2 * length**3 + length**4) * 
+                (-diagonal_sum + total) * (-diagonal_sum + alpha * (-1 + length) * length + total) * 
+                (alpha * (-1 + length) * length + 2 * (-diagonal_sum + total))) / 
+                (4 * (-1 + length)**2 * length**3 * (1 + alpha * length) * (2 + alpha * length) * 
+                (1 + 0.5 * alpha * (-1 + length) * length) * (2 + 0.5 * alpha * (-1 + length) * length))
+            )
+    else:  # Binary matrix
+        return (
+            ((-4 + length) * (-length + length**2 - 2 * total) * (-length + length**2 - total) * total) /
+            (length**3 * (-4 - 5 * length + length**3))
+        )
+
+def _asymmetric_block_third_central_moment(
+    total: int,
+    length: int,
+    depth: int,
+    *,
+    column_sums: list[int] | None = None,
+    alpha: float = 1.0,
+    binary_matrix: bool = False,
+) -> float:
+    """
+    Third central moment of each row sum entry for an asymmetric length x depth block with given total and alpha Dirichlet-multinomial weight.
+
+    Parameters
+    ----------
+    total : int
+        Total sum of the block.
+    length : int
+        Length of the block.
+    depth : int
+        Depth of the block.
+    column_sums : list[int] or None, optional
+        Sums of the columns. If None, no constraint is applied.
+    alpha : float, optional
+        Dirichlet-multinomial parameter for weighting the matrices in the sum. Defaults to 1.0.
+    binary_matrix : bool, optional
+        Whether the matrix is binary (0 or 1) instead of non-negative integer valued.
+
+    Returns
+    -------
+    float
+        Third central moment of each row sum entry.
+    """
+
+    if column_sums is not None:  # Column sums provided
+        result = 0
+        if not binary_matrix:
+            for column_sum in column_sums:
+                result += ((-2 + length) * (-1 + length) * column_sum * (alpha * length + column_sum) * (alpha * length + 2 * column_sum)) / (length**3 * (1 + alpha * length) * (2 + alpha * length))
+        else:  # Binary matrix
+            for column_sum in column_sums:
+                result += ((length - 2 * column_sum) * (length - column_sum) * column_sum) / length**3
+        return result
+    else:  # No column sums provided
+        if not binary_matrix:
+            return ((-2 + length) * (-1 + length) * total * (alpha * depth * length + total) * (alpha * depth * length + 2 * total)) / (
+                length**3 * (1 + alpha * depth * length) * (2 + alpha * depth * length)
+            )
+        else:  # Binary matrix
+            return ((2 - 3 * length + length**2) * total * (depth**2 * length**2 - 3 * depth * length * total + 2 * total**2)) / (length**3 * (-2 + depth * length) * (-1 + depth * length))
+
+def _variance_third_central_moment_to_alpha_plus_minus(
+    variance: float, third_central_moment: float, total: int, length: int) -> tuple[float, float]:
+    """
+    Convert variance and third central moment to Dirichlet-Multinomial parameters alpha_plus and alpha_minus.
+
+    Parameters
+    ----------
+    variance : float
+        Variance of the distribution.
+    third_central_moment : float
+        Third central moment of the distribution.
+    total : int
+        Total sum of the entries.
+    length : int
+        Length of the entries.
+
+    Returns
+    -------
+    tuple of (float, float)
+        alpha_plus, alpha_minus
+    """
+        # Use shorter variable names for readability
+    v = variance
+    m3 = third_central_moment
+    
+    # Common square root term
+    sqrt_term = np.sqrt(
+        length**8 * m3**2 + 
+        8 * (-2 + length) * (-1 + length) * length**5 * m3 * total - 
+        18 * (-2 + length) * (-1 + length) * length**5 * m3 * total**2 + 
+        8 * (-2 + length) * (-1 + length) * length**5 * m3 * total**3 + 
+        length**2 * (2 - 3 * length + length**2)**2 * total**4
+    )
+    
+    # Alpha plus
+    alpha_plus_numerator = (
+        -3 * length**4 * m3 + 
+        3 * (-2 + length) * (-1 + length) * length * total**2 + 
+        sqrt_term
+    )
+    alpha_plus_denominator = (
+        2 * length**5 * m3 - 
+        2 * (-2 + length) * (-1 + length) * length**2 * total
+    )
+    alpha_plus = alpha_plus_numerator / alpha_plus_denominator
+    
+    # Alpha minus
+    alpha_minus_numerator = (
+        5 * length**2 * (1 - 5 * total) * total**3 - 
+        (-1 + total) * total * sqrt_term + 
+        length * total * (
+            -sqrt_term + 
+            total * (
+                2 * total * (-1 + 5 * total) + sqrt_term
+            )
+        ) + 
+        4 * length**6 * v * (m3 + 2 * v - 4 * total * v) + 
+        length**4 * total * (
+            5 * m3 - m3 * total + total**2 - 5 * total**3 + 
+            12 * v - 24 * total * (1 + total) * v
+        ) + 
+        4 * length**3 * total * (
+            total**2 * (-1 + 5 * total) - 2 * v + 
+            4 * total * (1 + total) * v
+        ) + 
+        length**5 * (
+            m3 * (-5 + total) * total + 
+            4 * v * (-4 * v + total * (-1 + 2 * total * (1 + total) + 8 * v))
+        )
+    )
+    alpha_minus_denominator = (
+        2 * (-1 + length) * length**2 * total * (
+            3 * length**3 * m3 - 
+            (2 + length * (-3 + length + length**2 * m3)) * total + 
+            3 * (-2 + length) * (-1 + length) * total**2
+        ) - 
+        4 * length**4 * (
+            length**3 * m3 - 
+            2 * (-2 + length) * (-1 + length) * total + 
+            5 * (-2 + length) * (-1 + length) * total**2
+        ) * v + 
+        8 * (-2 + length) * length**6 * (-1 + 2 * total) * v**2
+    )
+    alpha_minus = alpha_minus_numerator / alpha_minus_denominator
+    
+    return alpha_plus, alpha_minus
 
 def _alpha_symmetric_3(total: int, n: int, alpha: float = 1.0) -> tuple[float, float]:
     """
@@ -256,10 +456,7 @@ def _alpha_symmetric_3(total: int, n: int, alpha: float = 1.0) -> tuple[float, f
         _log_sum_exp(
             [
                 _log_c(8 * (1 + n) ** 2),
-                _log_c(-2)
-                + _log_c(1 + n)
-                + _log_c(8 + 5 * n)
-                + _log_c(total),
+                _log_c(-2) + _log_c(1 + n) + _log_c(8 + 5 * n) + _log_c(total),
                 _log_c(2 * (4 + n * (5 + 2 * n))) + 2 * _log_c(total),
                 _log_c(n * (1 + n) * alpha)
                 + _log_c(
@@ -270,16 +467,13 @@ def _alpha_symmetric_3(total: int, n: int, alpha: float = 1.0) -> tuple[float, f
                 ),
                 2 * _log_c(n * (1 + n) * alpha)
                 + _log_c(-3 + n * (-5 + total) + 5 * total),
-                _log_c(2)
-                + 3 * (_log_c(n) + _log_c(1 + n) + _log_c(alpha)),
+                _log_c(2) + 3 * (_log_c(n) + _log_c(1 + n) + _log_c(alpha)),
             ]
         )
     )
 
     alpha_plus = np.real(
-        np.exp(
-            _log_sum_exp([log_common_numerator, log_sqrt_term]) - log_denominator
-        )
+        np.exp(_log_sum_exp([log_common_numerator, log_sqrt_term]) - log_denominator)
     )
     alpha_minus = np.real(
         np.exp(
@@ -323,9 +517,9 @@ def _symmetric_block_log_total_weight(
     assert total % 2 == 0, "Total must be even for symmetric matrices."
 
     if binary_matrix:
-        return _log_binom(
-            length * (length - 1) / 2, total / 2
-        ) + total / 2 * np.log(alpha)
+        return _log_binom(length * (length - 1) / 2, total / 2) + total / 2 * np.log(
+            alpha
+        )
     if diagonal_sum is None:
         return _log_binom(
             total / 2 + alpha * length * (length + 1) / 2 - 1,
@@ -383,9 +577,7 @@ def _asymmetric_block_log_total_weight(
         # Binary matrix
         log_total = 0
         for column_sum in column_sums:
-            log_total += _log_binom(length, column_sum) + column_sum * np.log(
-                alpha
-            )
+            log_total += _log_binom(length, column_sum) + column_sum * np.log(alpha)
         return log_total
     if not binary_matrix:
         return _log_binom(
@@ -422,14 +614,14 @@ def log_estimate(
     binary_matrix : bool, optional
         Whether the matrix is binary (0 or 1) instead of non-negative integer valued.
     diagonal_sum : int | None, optional
-        Sum of the diagonal elements of the matrix. 
+        Sum of the diagonal elements of the matrix.
         Defaults to None, meaning no constraint on the diagonal.
     index_partition : list[int] | None, optional
         Partitioning of the matrix into q blocks. Only available for symmetric matrices.
         Row sum i belongs to block index_partition[i], indexed as 0,...,q - 1.
         Defaults to None, meaning no block structure is imposed.
     block_sums : ArrayLike | None, optional
-        Sums of the blocks of the matrix. 
+        Sums of the blocks of the matrix.
         q x q symmetric matrix of non-negative integers with even diagonal entries.
         Defaults to None, meaning no block sums are imposed.
     block_diagonal_sums : ArrayLike | None, optional
@@ -492,28 +684,28 @@ def log_estimate(
     total: int = np.sum(row_sums)
     length = len(row_sums)
 
-    # Treat the special case(s) where we can apply a higher-order moment matching estimate
-    if (
-        column_sums is None # Symmetric matrix
-        and not binary_matrix # Non-negative integer matrix
-        and diagonal_sum is None # No diagonal constraint
-        and block_sums is None # No block sum constraints
-        and not force_second_order # Not forcing second-order moment matching
-    ):
-        alpha_plus, alpha_minus = _alpha_symmetric_3(total, length, alpha=alpha)
-        log_count_all = _log_binom(
-            total / 2 + alpha * length * (length + 1) / 2 - 1,
-            alpha * length * (length + 1) / 2 - 1,
-        )
-        log_P_1 = _log_P_dirichlet_multinomial(row_sums, alpha_plus)
-        log_P_2 = _log_P_dirichlet_multinomial(row_sums, alpha_minus)
-        return (
-            log_count_all + _log_sum_exp([log_P_1, log_P_2]) - float(np.log(2))
-        )  # Mean of the probabilities
+    # # Treat the special case(s) where we can apply a higher-order moment matching estimate
+    # if (
+    #     column_sums is None  # Symmetric matrix
+    #     and not binary_matrix  # Non-negative integer matrix
+    #     and diagonal_sum is None  # No diagonal constraint
+    #     and block_sums is None  # No block sum constraints
+    #     and not force_second_order  # Not forcing second-order moment matching
+    # ):
+    #     alpha_plus, alpha_minus = _alpha_symmetric_3(total, length, alpha=alpha)
+    #     log_count_all = _log_binom(
+    #         total / 2 + alpha * length * (length + 1) / 2 - 1,
+    #         alpha * length * (length + 1) / 2 - 1,
+    #     )
+    #     log_P_1 = _log_P_dirichlet_multinomial(row_sums, alpha_plus)
+    #     log_P_2 = _log_P_dirichlet_multinomial(row_sums, alpha_minus)
+    #     return (
+    #         log_count_all + _log_sum_exp([log_P_1, log_P_2]) - float(np.log(2))
+    #     )  # Mean of the probabilities
 
-    # Second order moment matching estimate 
+    # Second order moment matching estimate
     # Analytically compute the log size of the larger superset of matrices
-    log_count_all = None # Placeholder for the log count of all matrices
+    log_count_all = None  # Placeholder for the log count of all matrices
     if column_sums is None:  # Symmetric matrix, even diagonal entries
         if block_sums is None:
             log_count_all = _symmetric_block_log_total_weight(
@@ -563,9 +755,12 @@ def log_estimate(
         logger.info(f"Log count of matrix superset: {log_count_all}")
 
     # Compute the variance(s) of the row sums under the superset distribution
+    # Also compute the third central moments if not computing the second order
     variance = None
     variances = None
-    if column_sums is None: # Symmetric matrix
+    third_central_moment = None
+    third_central_moments = None
+    if column_sums is None:  # Symmetric matrix
         if block_sums is None:
             variance = _symmetric_block_variance(
                 total,
@@ -574,10 +769,20 @@ def log_estimate(
                 alpha=alpha,
                 binary_matrix=binary_matrix,
             )
+            if not force_second_order:
+                third_central_moment = _symmetric_block_third_central_moment(
+                    total,
+                    length,
+                    diagonal_sum=diagonal_sum,
+                    alpha=alpha,
+                    binary_matrix=binary_matrix,
+                )
         else:  # Block sum variances add (independent blocks). Can be different for each block
             variances = []
+            third_central_moments = []
             for r in range(num_blocks):
                 variance = 0
+                third_central_moment = 0
                 if block_diagonal_sums is not None:
                     diagonal_sum = block_diagonal_sums[r]
                 else:
@@ -591,6 +796,14 @@ def log_estimate(
                             alpha=alpha,
                             binary_matrix=binary_matrix,
                         )
+                        if not force_second_order:
+                            third_central_moment += _symmetric_block_third_central_moment(
+                                block_sums[r, r],
+                                group_sizes[r],
+                                diagonal_sum=diagonal_sum,
+                                alpha=alpha,
+                                binary_matrix=binary_matrix,
+                            )
                     else:
                         variance += _asymmetric_block_variance(
                             block_sums[r, c],
@@ -600,9 +813,27 @@ def log_estimate(
                             alpha=alpha,
                             binary_matrix=binary_matrix,
                         )
+                        if not force_second_order:
+                            third_central_moment += _asymmetric_block_third_central_moment(
+                                block_sums[r, c],
+                                group_sizes[r],
+                                group_sizes[c],
+                                column_sums=None,
+                                alpha=alpha,
+                                binary_matrix=binary_matrix,
+                            )
                 variances.append(variance)
-    else: # Asymmetric matrix
+                third_central_moments.append(third_central_moment)
+    else:  # Asymmetric matrix
         variance = _asymmetric_block_variance(
+            total,
+            length,
+            len(column_sums),
+            column_sums=column_sums,
+            alpha=alpha,
+            binary_matrix=binary_matrix,
+        )
+        third_central_moment = _asymmetric_block_third_central_moment(
             total,
             length,
             len(column_sums),
@@ -615,40 +846,74 @@ def log_estimate(
             logger.info(f"Variances of row sums within blocks: {variances}")
         else:
             logger.info(f"Variance of row sums: {variance}")
+        if not force_second_order:
+            if third_central_moments is not None:
+                logger.info(f"Third central moments of row sums within blocks: {third_central_moments}")
+            else:
+                logger.info(f"Third central moment of row sums: {third_central_moment}")
 
     # Compute the Dirichlet-multinomial parameter(s) alpha which share the found variances.
     # Then evaluate the log probability of the row sums under the Dirichlet-multinomial distribution with this alpha.
     # This is the moment-matching step.
-    # If allow_pseudo is False, we will not allow negative alpha values. 
+    # If allow_pseudo is False, we will not allow negative alpha values.
     alpha_matched = None
     alphas_matched = None
+    alpha_plus_matched = None
+    alpha_pluses_matched = None
+    alpha_minus_matched = None
+    alpha_minuses_matched = None
     log_P = None
     if block_sums is None:
-        alpha_matched = _variance_to_alpha(
-            variance,
-            total,
-            length,
-            allow_pseudo=allow_pseudo,
-            verbose=verbose,
-        )
-        log_P = _log_P_dirichlet_multinomial(row_sums, alpha_matched)
+        if force_second_order:
+            alpha_matched = _variance_to_alpha(
+                variance,
+                total,
+                length,
+                allow_pseudo=allow_pseudo,
+                verbose=verbose,
+            )
+            log_P = _log_P_dirichlet_multinomial(row_sums, alpha_matched)
+        else:
+            alpha_plus_matched, alpha_minus_matched = _variance_third_central_moment_to_alpha_plus_minus(
+                variance,
+                third_central_moment,
+                total,
+                length,
+                allow_pseudo=allow_pseudo,
+                verbose=verbose,
+            )
+            log_P_1 = _log_P_dirichlet_multinomial(row_sums, alpha_plus_matched)
+            log_P_2 = _log_P_dirichlet_multinomial(row_sums, alpha_minus_matched)
+            log_P = _log_sum_exp([log_P_1, log_P_2]) - float(np.log(2))  # Mean of the probabilities
     else:  # Block sums are present, sizes of the groups are given by the index_partition
         log_P = 0
         for r in range(num_blocks):
-            alpha_matched = _variance_to_alpha(variances[r])
             row_sums_in_block = []
             for i, index in enumerate(index_partition):
                 if index - 1 == r:
                     row_sums_in_block.append(row_sums[i])
-            log_P += _log_P_dirichlet_multinomial(
-                row_sums_in_block, alpha_matched
-            )
+            if force_second_order:
+                alpha_matched = _variance_to_alpha(variances[r]) # TODO: Add the right total and length for the matching procedure
+                log_P += _log_P_dirichlet_multinomial(row_sums_in_block, alpha_matched)
+            else:
+                alpha_plus_matched, alpha_minus_matched = _variance_third_central_moment_to_alpha_plus_minus(
+                    variances[r],
+                    third_central_moments[r],
+                    total,
+                    length,
+                    allow_pseudo=allow_pseudo,
+                    verbose=verbose,
+                )
+                log_P_1 = _log_P_dirichlet_multinomial(row_sums_in_block, alpha_plus_matched)
+                log_P_2 = _log_P_dirichlet_multinomial(row_sums_in_block, alpha_minus_matched)
+                log_P += _log_sum_exp([log_P_1, log_P_2]) - float(np.log(2))
     if verbose:
         if alphas_matched is not None:
             logger.info(f"Matched alphas for blocks: {alphas_matched}")
         else:
             logger.info(f"Matched alpha: {alpha_matched}")
         logger.info(f"Log probability of row sums under Dirichlet-multinomial: {log_P}")
-    
+
+
     # Return the final estimate
     return log_count_all + log_P

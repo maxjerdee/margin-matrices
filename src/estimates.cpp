@@ -25,10 +25,10 @@ double log_estimate_fixed_diagonal(std::vector<int> ks, int m_in) {
 
   // Calculate the log of the estimate
   int m_out = m - m_in;
-  double log_estimate =
-      log_binom(m_out + alpha * n * (n - 1) / 2 - 1, alpha * n * (n - 1) / 2 - 1) +
-      log_binom(m_in + alpha * n - 1, alpha * n - 1) -
-      log_binom(2 * m + n * alpha_DM - 1, n * alpha_DM - 1);
+  double log_estimate = log_binom(m_out + alpha * n * (n - 1) / 2 - 1,
+                                  alpha * n * (n - 1) / 2 - 1) +
+                        log_binom(m_in + alpha * n - 1, alpha * n - 1) -
+                        log_binom(2 * m + n * alpha_DM - 1, n * alpha_DM - 1);
   for (int i = 0; i < n; i++) {
     log_estimate += log_binom(ks[i] + alpha_DM - 1, alpha_DM - 1);
   }
@@ -47,8 +47,9 @@ double log_estimate_unconstrained_diagonal(std::vector<int> ks) {
   double alpha_DM = alpha_symmetric_unconstrained(n, m);
 
   // Calculate the log of the estimate
-  double log_estimate = log_binom(m + alpha * n * (n + 1) / 2 - 1, alpha * n * (n + 1) / 2 - 1) -
-                     log_binom(2 * m + n * alpha_DM - 1, n * alpha_DM - 1);
+  double log_estimate =
+      log_binom(m + alpha * n * (n + 1) / 2 - 1, alpha * n * (n + 1) / 2 - 1) -
+      log_binom(2 * m + n * alpha_DM - 1, n * alpha_DM - 1);
   for (int i = 0; i < n; i++) {
     log_estimate += log_binom(ks[i] + alpha_DM - 1, alpha_DM - 1);
   }
@@ -67,16 +68,22 @@ double alpha_symmetric_unconstrained(int n, int m) {
 double alpha_symmetric_constrained(int n, int m, int m_in) {
   double numerator =
       (m * (-2 + n) * (1 + alpha * n) * (4 * m_in - alpha * (-1 + n) * n) +
-       2 * m * m * n * (1 + alpha * alpha * (-1 + n) * (-1 + n) * n + alpha * (1 - n + n * n)) +
+       2 * m * m * n *
+           (1 + alpha * alpha * (-1 + n) * (-1 + n) * n +
+            alpha * (1 - n + n * n)) +
        m_in * (-alpha * (-1 + n) * n * (6 - n + alpha * n * n) +
-              m_in * (8 + 2 * (-3 + alpha) * n + 2 * alpha * n * n - 2 * alpha * n * n * n)));
+               m_in * (8 + 2 * (-3 + alpha) * n + 2 * alpha * n * n -
+                       2 * alpha * n * n * n)));
 
   // Calculate the denominator
   double denominator =
       (n * (2 * m * m * (-2 + n) * (1 + alpha * n) -
-            m * (1 + alpha * n) * (4 * m_in * (-2 + n) + (-1 + n) * (2 + alpha * n)) +
+            m * (1 + alpha * n) *
+                (4 * m_in * (-2 + n) + (-1 + n) * (2 + alpha * n)) +
             m_in * (alpha * (-1 + n) * n * (6 - n + alpha * n * n) +
-                   2 * m_in * (-4 + 3 * n - alpha * n - alpha * n * n + alpha * n * n * n))));
+                    2 * m_in *
+                        (-4 + 3 * n - alpha * n - alpha * n * n +
+                         alpha * n * n * n))));
 
   // Calculate the result
   double result = numerator / (denominator + ALPHA_EPSILON);

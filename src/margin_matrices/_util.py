@@ -157,20 +157,23 @@ def _log_P_dirichlet_multinomial(v: ArrayLike, alpha: float) -> float:
         # Check if this is a singularity in alpha by slightly perturbing alpha
         # TODO: Instead analytically check when there should be an alpha pole
         alpha_perturbed = alpha + EPSILON
-        log_p_perturbed = -_log_binom_c(np.sum(v) + len(v) * alpha_perturbed - 1, len(v) * alpha_perturbed - 1)
+        log_p_perturbed = -_log_binom_c(
+            np.sum(v) + len(v) * alpha_perturbed - 1, len(v) * alpha_perturbed - 1
+        )
         for k in v:
-            log_p_perturbed += _log_binom_c(k + alpha_perturbed - 1, alpha_perturbed - 1)
-        if np.isclose(log_p, log_p_perturbed, atol=EPSILON*100):
+            log_p_perturbed += _log_binom_c(
+                k + alpha_perturbed - 1, alpha_perturbed - 1
+            )
+        if np.isclose(log_p, log_p_perturbed, atol=EPSILON * 100):
             return (
                 log_p.real
             )  # Real part only, effectively taking the absolute value of the estimate
-        else:
-            # Return the multinomial approximation
-            log_p = -np.sum(v) * np.log(len(v))
-            log_p += _log_factorial(np.sum(v))
-            for k in v:
-                log_p -= _log_factorial(k)
-            return log_p
+        # Return the multinomial approximation
+        log_p = -np.sum(v) * np.log(len(v))
+        log_p += _log_factorial(np.sum(v))
+        for k in v:
+            log_p -= _log_factorial(k)
+        return log_p
     if alpha > 10000000:  # Infinite alpha gives the symmetric multinomial distribution
         log_p = -np.sum(v) * np.log(len(v))
         log_p += _log_factorial(np.sum(v))
@@ -191,7 +194,11 @@ def _erdos_gallai_check(row_sums: np.array) -> bool:
     :return: Whether the sequence is graphical
     :rtype: bool
     """
-    if np.sum(row_sums) % 2 == 1 or np.any(row_sums < 0) or np.any(row_sums > len(row_sums) - 1):
+    if (
+        np.sum(row_sums) % 2 == 1
+        or np.any(row_sums < 0)
+        or np.any(row_sums > len(row_sums) - 1)
+    ):
         return False
     row_sums = -np.sort(-row_sums)
     for l_val in range(1, len(row_sums) + 1):
@@ -218,7 +225,7 @@ def _gale_ryser_check(row_sums: np.array, column_sums: np.array) -> bool:
         return False
     if np.any(row_sums < 0) or np.any(column_sums < 0):
         return False
-    row_sums = -np.sort(-row_sums) # Sort descending
+    row_sums = -np.sort(-row_sums)  # Sort descending
     for k in range(1, len(row_sums) + 1):
         left = np.sum(row_sums[:k])
         right = 0
@@ -229,7 +236,9 @@ def _gale_ryser_check(row_sums: np.array, column_sums: np.array) -> bool:
     return True
 
 
-def _sample_DM_vector(total: int, length: int, alpha: float = 1, seed: int | None = None) -> np.ndarray:
+def _sample_DM_vector(
+    total: int, length: int, alpha: float = 1, seed: int | None = None
+) -> np.ndarray:
     """Sample a vector from the symmetric Dirichlet-multinomial distribution.
 
     Parameters
@@ -249,12 +258,12 @@ def _sample_DM_vector(total: int, length: int, alpha: float = 1, seed: int | Non
         A sampled vector from the Dirichlet-multinomial distribution.
     """
     if total < 0 or length <= 0 or alpha <= 0:
-        raise ValueError("Total and alpha must be non-negative and length must be positive.")
+        raise ValueError(
+            "Total and alpha must be non-negative and length must be positive."
+        )
 
     rng = np.random.default_rng(seed)
     if total == 0:
         return np.zeros(length, dtype=np.int64)
-    counts = rng.multinomial(total, rng.dirichlet([alpha] * length))
 
-    return counts
-
+    return rng.multinomial(total, rng.dirichlet([alpha] * length))

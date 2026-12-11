@@ -6,15 +6,15 @@ import time
 
 import numpy as np
 import tqdm
-from numpy.typing import ArrayLike
 
-from ._util import _log_sum_exp, _log_Dirichlet_multinomial_weight
-from ._input_output import _check_arguments, _simplify_input, _hardcoded_count_check
+from ._input_output import _check_arguments, _hardcoded_count_check, _simplify_input
+from ._util import _log_Dirichlet_multinomial_weight, _log_sum_exp
 from .sample import _importance_sample
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
 
 def log_count(
     row_sums: list[int],
@@ -26,7 +26,7 @@ def log_count(
     max_samples: int = 1000,
     error_target: float = 0.001,
     seed: int | None = None,
-    timeout: float = 60.0, 
+    timeout: float = 60.0,
     verbose: bool = False,
 ) -> tuple[float, float]:
     """
@@ -43,7 +43,7 @@ def log_count(
     binary_matrix : bool, optional
         Whether the matrix is binary (0 or 1) instead of non-negative integer valued.
     diagonal_sum : int | None, optional
-        Sum of the diagonal elements of the matrix. 
+        Sum of the diagonal elements of the matrix.
         Defaults to None, meaning no constraint on the diagonal.
     alpha : float, optional
         Dirichlet-multinomial parameter greater than or equal to 0 to weigh the matrices in the sum.
@@ -147,7 +147,9 @@ def log_count(
 
         log_E_entropy_2 = _log_sum_exp(2 * np.array(entropies)) - np.log(len(entropies))
         log_E_entropy = _log_sum_exp(entropies) - np.log(len(entropies))
-        if log_E_entropy_2 - 2 * log_E_entropy > 0.0001:  # Estimate the error by the standard deviation of the counts
+        if (
+            log_E_entropy_2 - 2 * log_E_entropy > 0.0001
+        ):  # Estimate the error by the standard deviation of the counts
             log_std = 0.5 * (
                 np.log(np.exp(0) - np.exp(2 * log_E_entropy - log_E_entropy_2))
                 + log_E_entropy_2
@@ -159,13 +161,13 @@ def log_count(
                 progress_bar.set_postfix_str(
                     f"Log count: {log_E_entropy:.3f} +/- {log_count_err_est:.3f}"
                 )
-            if log_count_err_est < error_target and sample_num >= min_num_samples:  # Terminate if the error is below the target and we have taken enough samples
+            if (
+                log_count_err_est < error_target and sample_num >= min_num_samples
+            ):  # Terminate if the error is below the target and we have taken enough samples
                 break
         else:  # If all the sampled values are the same, report zero error (and a warning)
             log_count_err_est = 0.0
 
     if log_count_err_est == 0.0 and verbose:
-        logger.warning(
-            "All sampled entropies are the same, reporting zero error."
-        )
+        logger.warning("All sampled entropies are the same, reporting zero error.")
     return (log_count_est, log_count_err_est)

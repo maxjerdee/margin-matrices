@@ -77,18 +77,27 @@ from margin_matrices._util import _log_Dirichlet_multinomial_weight, _log_sum_ex
 #             test_margin, diagonal_sum=diagonal_sum, alpha=alpha, verbose=True
 #         )
 #         print(f"Alpha: {alpha}, m_in: {m_in}, Log Estimate: {log_estimate:.3f}, True Count: {true_count:.3f} ± {true_count_err:.3f}")
+# a,b = mm.samples([20, 11, 3], importance_sample=True)[0]
+# print(a)
+# print(b)
+# print(mm.samples([20, 11, 3], importance_sample=True)[0])
 
 
-# Relevant estimate for the LFR model: 0 diagonal sum, alpha = 100
-alpha_test = 100
+# test_m = 1000
+# test_q = 4
+# test_margin = _sample_DM_vector(2*test_m, test_q, alpha=1)
+
+
+# Relevant estimate for the LFR model: 0 diagonal sum, alpha = 1000
+alpha_test = 1000
 print("alpha_test", alpha_test)
-test_m = 1000
-test_q = 4
-test_margin = _sample_DM_vector(2*test_m, test_q, alpha=1)
+test_margin = [349, 215, 596, 422]
 # Sort the margin vector
 test_margin.sort()
 print("Test margin:", test_margin)
-log_estimate_2 = mm.log_estimate(test_margin, diagonal_sum = 0, alpha=alpha_test)
+log_estimate_2 = mm.log_estimate(test_margin, diagonal_sum = 0, alpha=alpha_test, verbose=True)
 print(f"Log estimate (2nd order): {log_estimate_2:.3f}")
-log_count, log_count_err = mm.log_count(test_margin, diagonal_sum = 0, alpha=alpha_test, verbose=True, timeout=60)
-print(f"Log count: {log_count:.3f} ± {log_count_err:.3f}")
+log_estimate_2 = mm.log_estimate(test_margin, diagonal_sum = 0, alpha=alpha_test, verbose=True, allow_pseudo=True)
+print(f"Log estimate (2nd order), allow_pseudo: {log_estimate_2:.3f}")
+# log_count, log_count_err = mm.log_count(test_margin, diagonal_sum = 0, alpha=alpha_test, verbose=True, timeout=60)
+# print(f"Log count: {log_count:.3f} ± {log_count_err:.3f}")

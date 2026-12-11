@@ -36,7 +36,8 @@ PYBIND11_MODULE(sample_symmetric_binary, m) {
 
 // Sample matrix function returning a 2D NumPy array and a float
 std::pair<py::array_t<int>, double>
-sample_symmetric_binary(const std::vector<int> &ks, int seed, bool verbose_arg) {
+sample_symmetric_binary(const std::vector<int> &ks, int seed,
+                        bool verbose_arg) {
 
   verbose = verbose_arg; // Set the verbose flag
 
@@ -87,8 +88,9 @@ sample_table_symmetric_binary(std::vector<int> ks) {
 
 // Sample the off-diagonal entries of the table given the remaining margin
 // (passing the table by reference to be written)
-double sample_off_diagonal_table_symmetric_binary(std::vector<std::vector<int>> &table,
-                                 std::vector<int> &ks) {
+double
+sample_off_diagonal_table_symmetric_binary(std::vector<std::vector<int>> &table,
+                                           std::vector<int> &ks) {
   // Sample the rows one at a time (passing the table by reference to be written
   // as well as the margin ks to be updated)
   double entropy = 0;
@@ -134,7 +136,8 @@ double sample_off_diagonal_table_symmetric_binary(std::vector<std::vector<int>> 
 // Sample the rows one at a time (passing the table by reference to be written
 // as well as the margin ks to be updated)
 double sample_table_row_symmetric_binary(std::vector<std::vector<int>> &table,
-                        std::vector<int> &ks, std::vector<int> &is) {
+                                         std::vector<int> &ks,
+                                         std::vector<int> &is) {
 
   // Precompute the (log) power sums for each of the k[j:n],
   // log_power_sums[r][j] = \log(\sum_{i = j}^n i^r), precompute up to the total

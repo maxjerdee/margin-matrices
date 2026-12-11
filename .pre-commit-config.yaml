@@ -3,6 +3,7 @@ ci:
   autofix_commit_msg: "style: pre-commit fixes"
 
 exclude: ^.cruft.json|.copier-answers.yml$
+files: ^src/
 
 repos:
   - repo: https://github.com/adamchainz/blacken-docs
@@ -40,12 +41,13 @@ repos:
       - id: prettier
         types_or: [yaml, markdown, html, css, scss, javascript, json]
         args: [--prose-wrap=always]
+        language_version: system # tells to use the system's Node.js
 
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: "v0.12.5"
     hooks:
       - id: ruff-check
-        args: ["--fix", "--show-fixes"]
+        args: ["--fix", "--show-fixes", "--ignore=EM101,EM102,G004,ARG001"]
       - id: ruff-format
 
   - repo: https://github.com/pre-commit/mirrors-clang-format
@@ -62,6 +64,7 @@ repos:
         args: []
         additional_dependencies:
           - pytest
+          - numpy
 
   - repo: https://github.com/codespell-project/codespell
     rev: "v2.4.1"

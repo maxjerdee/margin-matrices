@@ -6,11 +6,17 @@ import logging
 import numpy as np
 from numpy.typing import ArrayLike
 
-from ._util import _log_factorial, _log_factorial2, _erdos_gallai_check, _gale_ryser_check
+from ._util import (
+    _erdos_gallai_check,
+    _gale_ryser_check,
+    _log_factorial,
+    _log_factorial2,
+)
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
 
 def _check_int(value: int | float, name: str) -> None:
     """Check if a value is an integer or can be converted to an integer."""
@@ -20,8 +26,9 @@ def _check_int(value: int | float, name: str) -> None:
             if value_int != value:
                 raise ValueError(f"{name} must be an integer.")
             value = value_int
-        except ValueError:
-            raise ValueError(f"{name} must be an integer.")
+        except ValueError as err:
+            raise ValueError(f"{name} must be an integer.") from err
+
 
 def _check_arguments(
     row_sums: list[int],
@@ -37,7 +44,7 @@ def _check_arguments(
     n_samples: int = 1,
     iterations_per_sample: int = 1000,
     error_target: float = 0.001,
-    timeout: float = 60.0, 
+    timeout: float = 60.0,
     seed: int | None = None,
     force_second_order: bool = False,
     allow_pseudo: bool = False,
@@ -57,7 +64,7 @@ def _check_arguments(
     binary_matrix : bool, optional
         Whether the matrix is binary (0 or 1) instead of non-negative integer valued.
     diagonal_sum : int | None, optional
-        Sum of the diagonal elements of the matrix. 
+        Sum of the diagonal elements of the matrix.
         Defaults to None, meaning no constraint on the diagonal.
     index_partition : list[int] | None, optional
         Partitioning of the matrix into q blocks. Only available for symmetric matrices.
@@ -67,7 +74,7 @@ def _check_arguments(
         q x q symmetric matrix of non-negative integers with even diagonal entries.
         Defaults to None, meaning no block sums are imposed.
     block_diagonal_sums : ArrayLike | None, optional
-        Sums of diagonal entries within the diagonal blocks of the matrix. 
+        Sums of diagonal entries within the diagonal blocks of the matrix.
         Length q array-like of even non-negative integers.
         Defaults to None, meaning no block diagonal sums are imposed.
     alpha : float, optional
@@ -96,13 +103,17 @@ def _check_arguments(
     verbose : bool, optional
         Whether to print details of calculation. Defaults to False.
     """
-    
+
     if verbose:
-        logger.info(f"Checking arguments row_sums = {row_sums}, column_sums = {column_sums}, alpha = {alpha}, binary_matrix = {binary_matrix}, diagonal_sum = {diagonal_sum}, index_partition = {index_partition}, block_sums = {block_sums}, block_diagonal_sums = {block_diagonal_sums}")
+        logger.info(
+            f"Checking arguments row_sums = {row_sums}, column_sums = {column_sums}, alpha = {alpha}, binary_matrix = {binary_matrix}, diagonal_sum = {diagonal_sum}, index_partition = {index_partition}, block_sums = {block_sums}, block_diagonal_sums = {block_diagonal_sums}"
+        )
 
     # Checking variables that define the space of matrices
     if not isinstance(row_sums, (list, np.ndarray)):
-        raise TypeError("row_sums must be a list or numpy array of non-negative integers.")
+        raise TypeError(
+            "row_sums must be a list or numpy array of non-negative integers."
+        )
     # Check/convert the type of the entries of row_sums to int
     for i in range(len(row_sums)):
         if not isinstance(row_sums[i], int):
@@ -111,53 +122,74 @@ def _check_arguments(
                 if row_sums_i_int != row_sums[i]:
                     raise ValueError("row_sums must contain integers.")
                 row_sums[i] = row_sums_i_int
-            except:
-                raise ValueError("row_sums must contain integers.")
+            except (ValueError, TypeError) as err:
+                raise ValueError("row_sums must contain integers.") from err
     if not all(x >= 0 for x in row_sums):
         raise ValueError("row_sums must contain non-negative integers.")
     if not isinstance(binary_matrix, bool):
         raise TypeError("binary_matrix must be a boolean.")
-    if column_sums is None: # Symmetric matrices
-        if binary_matrix:
-            if any(x > len(row_sums) - 1 for x in row_sums):
-                raise ValueError("For symmetric binary matrices, entries of row_sums cannot exceed the number of rows minus one.")
+    if column_sums is None:  # Symmetric matrices
+        if binary_matrix and any(x > len(row_sums) - 1 for x in row_sums):
+            raise ValueError(
+                "For symmetric binary matrices, entries of row_sums cannot exceed the number of rows minus one."
+            )
         if diagonal_sum is not None:
             _check_int(diagonal_sum, "diagonal_sum")
             if diagonal_sum < 0:
                 raise ValueError("diagonal_sum must be non-negative.")
             if diagonal_sum % 2 != 0:
-                raise ValueError("diagonal_sum must be even for symmetric matrices with even diagonal entries.")
+                raise ValueError(
+                    "diagonal_sum must be even for symmetric matrices with even diagonal entries."
+                )
         if index_partition is not None:
             if not isinstance(index_partition, list):
                 raise TypeError("index_partition must be a list of integers.")
             if len(index_partition) != len(row_sums):
-                raise ValueError("index_partition must have the same length as row_sums.")
+                raise ValueError(
+                    "index_partition must have the same length as row_sums."
+                )
             if any(not isinstance(x, int) or x < 0 for x in index_partition):
                 raise ValueError("index_partition must contain non-negative integers.")
             # Number of blocks
             num_blocks = max(index_partition) + 1
             if block_sums is None:
-                raise ValueError("block_sums must be provided if index_partition is specified.")
+                raise ValueError(
+                    "block_sums must be provided if index_partition is specified."
+                )
             if not isinstance(block_sums, (list, np.ndarray)):
-                raise TypeError("block_sums must be a list or numpy array of non-negative integers.")
+                raise TypeError(
+                    "block_sums must be a list or numpy array of non-negative integers."
+                )
             if block_sums.shape != (num_blocks, num_blocks):
-                raise ValueError(f"block_sums must be a {num_blocks} x {num_blocks} matrix.")
+                raise ValueError(
+                    f"block_sums must be a {num_blocks} x {num_blocks} matrix."
+                )
             if not all(isinstance(x, int) and x >= 0 for x in block_sums.flatten()):
                 raise ValueError("block_sums must contain non-negative integers.")
             if not all(block_sums[i, i] % 2 == 0 for i in range(num_blocks)):
-                raise ValueError("Diagonal entries of block_sums must be even for symmetric matrices with even diagonal entries.")
+                raise ValueError(
+                    "Diagonal entries of block_sums must be even for symmetric matrices with even diagonal entries."
+                )
             if block_diagonal_sums is not None:
                 if not isinstance(block_diagonal_sums, (list, np.ndarray)):
-                    raise TypeError("block_diagonal_sums must be a list or numpy array of non-negative integers.")
+                    raise TypeError(
+                        "block_diagonal_sums must be a list or numpy array of non-negative integers."
+                    )
                 if len(block_diagonal_sums) != num_blocks:
-                    raise ValueError("block_diagonal_sums must have the same length as the number of blocks in index_partition.")
+                    raise ValueError(
+                        "block_diagonal_sums must have the same length as the number of blocks in index_partition."
+                    )
                 if not all(isinstance(x, int) and x >= 0 for x in block_diagonal_sums):
-                    raise ValueError("block_diagonal_sums must contain non-negative integers.")
+                    raise ValueError(
+                        "block_diagonal_sums must contain non-negative integers."
+                    )
                 if not all(x % 2 == 0 for x in block_diagonal_sums):
                     raise ValueError("block_diagonal_sums must contain even integers.")
-    else: # Asymmetric matrices
+    else:  # Asymmetric matrices
         if not isinstance(column_sums, (list, np.ndarray)):
-            raise TypeError("column_sums must be a list or numpy array of non-negative integers.")
+            raise TypeError(
+                "column_sums must be a list or numpy array of non-negative integers."
+            )
         # Check/convert the type of the entries of column_sums to int
         for i in range(len(column_sums)):
             if not isinstance(column_sums[i], int):
@@ -166,8 +198,8 @@ def _check_arguments(
                     if column_sums_i_int != column_sums[i]:
                         raise ValueError("column_sums must contain integers.")
                     column_sums[i] = column_sums_i_int
-                except:
-                    raise ValueError("column_sums must contain integers.")
+                except (ValueError, TypeError) as err:
+                    raise ValueError("column_sums must contain integers.") from err
         if not all(x >= 0 for x in column_sums):
             raise ValueError("column_sums must contain non-negative integers.")
         # Check that the row sums and column sums are compatible
@@ -175,21 +207,31 @@ def _check_arguments(
             raise ValueError("Row sums and column sums must sum to the same value.")
         if diagonal_sum is not None:
             raise ValueError("diagonal_sum is not supported for asymmetric matrices.")
-        if binary_matrix:
-            if any(x > len(column_sums) for x in row_sums) or any(x > len(row_sums) for x in column_sums):
-                raise ValueError("For binary matrices, entries of row_sums cannot exceed the number of columns and vice-versa.")
+        if binary_matrix and (
+            any(x > len(column_sums) for x in row_sums)
+            or any(x > len(row_sums) for x in column_sums)
+        ):
+            raise ValueError(
+                "For binary matrices, entries of row_sums cannot exceed the number of columns and vice-versa."
+            )
         if index_partition is not None:
-            raise ValueError("index_partition is not supported for asymmetric matrices.")
+            raise ValueError(
+                "index_partition is not supported for asymmetric matrices."
+            )
         if block_sums is not None:
             raise ValueError("block_sums is not supported for asymmetric matrices.")
         if block_diagonal_sums is not None:
-            raise ValueError("block_diagonal_sums is not supported for asymmetric matrices.")
-    
+            raise ValueError(
+                "block_diagonal_sums is not supported for asymmetric matrices."
+            )
+
     # Checking other parameters
     if not isinstance(alpha, (int, float)):
         raise TypeError("alpha must be a float or integer.")
     if alpha <= 0:
-        raise ValueError("alpha must be positive.") # TODO: Include support for alpha = 0.
+        raise ValueError(
+            "alpha must be positive."
+        )  # TODO: Include support for alpha = 0.
     _check_int(max_samples, "max_samples")
     if max_samples <= 0:
         raise ValueError("max_samples must be a positive integer.")
@@ -213,8 +255,9 @@ def _check_arguments(
         raise TypeError("importance_sample must be a boolean.")
     if not isinstance(verbose, bool):
         raise TypeError("verbose must be a boolean.")
-    
+
     # If we get here the arguments are valid
+
 
 def _simplify_input(
     row_sums: list[int],
@@ -241,7 +284,7 @@ def _simplify_input(
         Row sum i belongs to block index_partition[i], indexed as 0,...,q - 1.
     verbose : bool, optional
         Whether to print details of calculation. Defaults to False.
-        
+
     Returns
     -------
     tuple of (ArrayLike, ArrayLike or None, list of int or None)
@@ -251,52 +294,70 @@ def _simplify_input(
     row_sums = np.array(row_sums, dtype=int)
 
     if verbose:
-        logger.info(f"Simplifying input: row_sums={row_sums}, column_sums={column_sums}, binary_matrix={binary_matrix}, index_partition={index_partition}")
+        logger.info(
+            f"Simplifying input: row_sums={row_sums}, column_sums={column_sums}, binary_matrix={binary_matrix}, index_partition={index_partition}"
+        )
 
-    if column_sums is None: # Symmetric matrices
+    if column_sums is None:  # Symmetric matrices
         if binary_matrix:
-            removed_row_indices = np.where((row_sums == 0))[0]
+            removed_row_indices = np.where(row_sums == 0)[0]
             full_row_indices = np.where(row_sums == len(row_sums) - 1)[0]
-        else: # Non-negative integer matrices
+        else:  # Non-negative integer matrices
             removed_row_indices = np.where(row_sums == 0)[0]
             full_row_indices = []
         if len(removed_row_indices) > 0:
             row_sums = np.delete(row_sums, removed_row_indices)
             if verbose:
-                logger.info(f"Removed {len(removed_row_indices)} rows in simplification.")
+                logger.info(
+                    f"Removed {len(removed_row_indices)} rows in simplification."
+                )
             if index_partition is not None:
                 index_partition = np.delete(index_partition, removed_row_indices)
-        
+
         if len(full_row_indices) > 0:
             row_sums = np.delete(row_sums, full_row_indices)
             # Subtract off the number of full rows from the remaining row sums
             row_sums = row_sums - len(full_row_indices)
             if verbose:
-                logger.info(f"Removed {len(full_row_indices)} full rows in simplification.")
+                logger.info(
+                    f"Removed {len(full_row_indices)} full rows in simplification."
+                )
         if len(removed_row_indices) > 0 or len(full_row_indices) > 0:
             _simplify_input(
-                row_sums, column_sums, binary_matrix=binary_matrix, index_partition=index_partition, verbose=verbose
+                row_sums,
+                column_sums,
+                binary_matrix=binary_matrix,
+                index_partition=index_partition,
+                verbose=verbose,
             )
-    else: # Asymmetric matrices
+    else:  # Asymmetric matrices
         column_sums = np.array(column_sums, dtype=int)
         if binary_matrix:
-            removed_row_indices = np.where((row_sums == 0) | (row_sums == len(column_sums)))[0]
-            removed_column_indices = np.where((column_sums == 0) | (column_sums == len(row_sums)))[0]
+            removed_row_indices = np.where(
+                (row_sums == 0) | (row_sums == len(column_sums))
+            )[0]
+            removed_column_indices = np.where(
+                (column_sums == 0) | (column_sums == len(row_sums))
+            )[0]
         else:
             removed_row_indices = np.where(row_sums == 0)[0]
             removed_column_indices = np.where(column_sums == 0)[0]
         if len(removed_row_indices) > 0:
             row_sums = np.delete(row_sums, removed_row_indices)
             if verbose:
-                logger.info(f"Removed {len(removed_row_indices)} rows in simplification.")
+                logger.info(
+                    f"Removed {len(removed_row_indices)} rows in simplification."
+                )
         if len(removed_column_indices) > 0:
             column_sums = np.delete(column_sums, removed_column_indices)
             if verbose:
-                logger.info(f"Removed {len(removed_column_indices)} columns in simplification.")
+                logger.info(
+                    f"Removed {len(removed_column_indices)} columns in simplification."
+                )
 
     # Flipping 0 <-> 1 for binary matrices if most entries are 1
     if binary_matrix:
-        if column_sums is None: # Symmetric matrices
+        if column_sums is None:  # Symmetric matrices
             total_spaces = len(row_sums) * (len(row_sums) - 1)
         else:
             total_spaces = len(row_sums) * len(column_sums)
@@ -309,10 +370,15 @@ def _simplify_input(
             if verbose:
                 logger.info("Flipped binary matrix: 0 <-> 1")
             return _simplify_input(
-                row_sums, column_sums, binary_matrix=binary_matrix, index_partition=index_partition, verbose=verbose
+                row_sums,
+                column_sums,
+                binary_matrix=binary_matrix,
+                index_partition=index_partition,
+                verbose=verbose,
             )
-    
+
     return row_sums, column_sums, index_partition
+
 
 def _hardcoded_count_check(
     row_sums: list[int],
@@ -339,7 +405,7 @@ def _hardcoded_count_check(
     binary_matrix : bool, optional
         Whether the matrix is binary (0 or 1) instead of non-negative integer valued.
     diagonal_sum : int | None, optional
-        Sum of the diagonal elements of the matrix. 
+        Sum of the diagonal elements of the matrix.
         Defaults to None, meaning no constraint on the diagonal.
     index_partition : list[int] | None, optional
         Partitioning of the matrix into q blocks. Only available for symmetric matrices.
@@ -349,7 +415,7 @@ def _hardcoded_count_check(
         q x q symmetric matrix of non-negative integers with even diagonal entries.
         Defaults to None, meaning no block sums are imposed.
     block_diagonal_sums : ArrayLike | None, optional
-        Sums of diagonal entries within the diagonal blocks of the matrix. 
+        Sums of diagonal entries within the diagonal blocks of the matrix.
         Length q array-like of even non-negative integers.
         Defaults to None, meaning no block diagonal sums are imposed.
     alpha : float, optional
@@ -371,52 +437,59 @@ def _hardcoded_count_check(
     row_sums = np.array(row_sums, dtype=int)
     total = np.sum(row_sums)
     length = len(row_sums)
-    if column_sums is None: # Symmetric matrix, even diagonal entries
+    if column_sums is None:  # Symmetric matrix, even diagonal entries
         if total % 2 != 0:
             if verbose:
-                logger.info("No matrices: matrix total is odd, but matrix is symmetric.")
+                logger.info(
+                    "No matrices: matrix total is odd, but matrix is symmetric."
+                )
             return float("-inf")
-        
+
         # Explicit case where each margin is 1, applies whether binary_matrix is True or False
         if total == length:
             if verbose:
                 logger.info("Hardcoded case: margin all 1s")
             # Recursively can compute that there are n!/n!! possible matrices
             return _log_factorial(length) - _log_factorial2(length)
-        
+
         if binary_matrix:
             # Check the provided margin satisfies the Erdos-Gallai condition
             if not _erdos_gallai_check(row_sums):
                 if verbose:
-                    logger.info("No matrices: row sums do not satisfy the Erdos-Gallai condition.")
+                    logger.info(
+                        "No matrices: row sums do not satisfy the Erdos-Gallai condition."
+                    )
                 return float("-inf")
-        else: # Non-negative integer matrix
-            if diagonal_sum is not None:
-                # Compute the range of possible diagonal_sums that can be achieved given the margin
-                m_out = total / 2 - diagonal_sum / 2
-                m_in_min = 0
-                m_in_max = 0
-                for k in row_sums:
-                    # Consider range of each potential diagonal entry
-                    m_in_min += max(0, np.ceil((k - m_out) / 2))
-                    m_in_max += np.floor(k / 2)
-                if diagonal_sum < 2 * m_in_min or diagonal_sum > 2 * m_in_max:
-                    if verbose:
-                        logger.info("No matrices: diagonal sum is outside possible range.")
-                    return float("-inf")
-                
-                # No off-diagonal entries
-                if diagonal_sum == total:
-                    if verbose:
-                        logger.info("Hardcoded case: no off-diagonal entries, unique matrix.")
-                    return 0.0 # log(1)
-
-    else: # Asymmetric matrix
-        column_sums = np.array(column_sums, dtype=int)
-        if binary_matrix:
-            # Check the provided margin satisfies the Gale-Ryser condition
-            if not _gale_ryser_check(row_sums, column_sums):
+        elif diagonal_sum is not None:
+            # Compute the range of possible diagonal_sums that can be achieved given the margin
+            m_out = total / 2 - diagonal_sum / 2
+            m_in_min = 0
+            m_in_max = 0
+            for k in row_sums:
+                # Consider range of each potential diagonal entry
+                m_in_min += max(0, np.ceil((k - m_out) / 2))
+                m_in_max += np.floor(k / 2)
+            if diagonal_sum < 2 * m_in_min or diagonal_sum > 2 * m_in_max:
                 if verbose:
-                    logger.info("No matrices: margins do not satisfy the Gale-Ryser condition.")
+                    logger.info("No matrices: diagonal sum is outside possible range.")
                 return float("-inf")
-        pass
+
+            # No off-diagonal entries
+            if diagonal_sum == total:
+                if verbose:
+                    logger.info(
+                        "Hardcoded case: no off-diagonal entries, unique matrix."
+                    )
+                return 0.0  # log(1)
+
+    else:  # Asymmetric matrix
+        column_sums = np.array(column_sums, dtype=int)
+        # Check the provided margin satisfies the Gale-Ryser condition
+        if binary_matrix and not _gale_ryser_check(row_sums, column_sums):
+            if verbose:
+                logger.info(
+                    "No matrices: margins do not satisfy the Gale-Ryser condition."
+                )
+            return float("-inf")
+
+    return None  # No hardcoded case found

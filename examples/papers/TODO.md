@@ -2,10 +2,12 @@
 
 ## margin-matrices
 - Generalize the symmetric matrix sampling to include arbitrary DM weights. 
+- Change the sampling to use the pseudo-DM estimate (this will considerably improve performance in certain regimes, although we need to be careful to avoid certain cases that will compromise the support of the generating process).
 - Refactor the asymmetric cases code, include the DM weights to the non-integer case. 
 - Check performance of the H(M|m_in,alpha) estimate for the symmetric case over ranges of m_in and alpha, particularly alpha = inf and alpha = 1. 
-- Disable the MCMC sampling for now, but later should implement this rewiring procedure. 
-- Generally for the purpose of applying these approximations as part of a larger sampling procedure, we need to understand where the methods go wrong. 
+- Disable the MCMC sampling for now, although it would later be nice to implement the rewiring procedure. 
+- Rework the draft of the paper to a point that I can send it to Mark for comments. 
+- Implement the third order estimate across all the cases, we wil need to sort out what the moment matching looks like. 
 
 ### Code
 #### Documentation/package publishing

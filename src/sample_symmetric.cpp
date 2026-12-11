@@ -38,13 +38,13 @@ PYBIND11_MODULE(sample_symmetric, m) {
 // Sample matrix function returning a 2D NumPy array and a float
 std::pair<py::array_t<int>, double>
 sample_symmetric(const std::vector<int> &ks, int diagonal_sum,
-                             double alpha_input, int seed, bool verbose_arg) {
+                 double alpha_input, int seed, bool verbose_arg) {
 
   verbose = verbose_arg; // Set the verbose flag
 
   rng.seed(seed); // Set the random seed
 
-  if(verbose) {
+  if (verbose) {
     std::cout << "Sampling symmetric matrix with margins: ";
     for (const auto &k : ks) {
       std::cout << k << " ";
@@ -120,7 +120,8 @@ sample_table_symmetric(std::vector<int> ks, int m_in) {
 
   // Sample the off-diagonal entries of the table given the remaining margin
   // (passing the table by reference to be written)
-  double off_diag_entropy = sample_off_diagonal_table_symmetric(table, ks, m_in);
+  double off_diag_entropy =
+      sample_off_diagonal_table_symmetric(table, ks, m_in);
   entropy += off_diag_entropy;
 
   // Return the table and the minus log probability
@@ -311,7 +312,7 @@ std::pair<std::vector<int>, double> sample_diagonal_entries(std::vector<int> ks,
 // Sample the off-diagonal entries of the table given the remaining margin
 // (passing the table by reference to be written)
 double sample_off_diagonal_table_symmetric(std::vector<std::vector<int>> &table,
-                                 std::vector<int> &ks, int m_in) {
+                                           std::vector<int> &ks, int m_in) {
   // Sample the rows one at a time (passing the table by reference to be written
   // as well as the margin ks to be updated)
   double entropy = 0;
@@ -338,7 +339,7 @@ double sample_off_diagonal_table_symmetric(std::vector<std::vector<int>> &table,
 // Sample the rows one at a time (passing the table by reference to be written
 // as well as the margin ks to be updated)
 double sample_table_row_symmetric(std::vector<std::vector<int>> &table,
-                        std::vector<int> &ks, std::vector<int> &is) {
+                                  std::vector<int> &ks, std::vector<int> &is) {
   // Remove the rows that have degree 0
   std::vector<int> k_zero_inds;
   for (int i = 0; i < is.size(); i++) {
@@ -360,16 +361,18 @@ double sample_table_row_symmetric(std::vector<std::vector<int>> &table,
 
   // Sample the top row, assuming that all of the diagonal values are 0 (a
   // length n_left - 1 vector that sums to ks[0]) Use dynamic programming to
-  // compute the log_g values If the number left is 4 or less, each choice of 
+  // compute the log_g values If the number left is 4 or less, each choice of
   // the row will lead to a unique final solution, so we will set the alpha_DM
   // to the parameter alpha, so that we have the appropriate weight on the
-  // current row, and uniform on the remaining matrix. This is correct for alpha = 1.
+  // current row, and uniform on the remaining matrix. This is correct for alpha
+  // = 1.
   double alpha_DM;
   if (n_left <= 4) {
-    alpha_DM = alpha; 
+    alpha_DM = alpha;
   } else {
-    alpha_DM = alpha_symmetric_zero_diagonal(n_left - 1, 2 * m_out - 2 * ks[0]) +
-               ALPHA_EPSILON; // The relevant alpha for the approximation
+    alpha_DM =
+        alpha_symmetric_zero_diagonal(n_left - 1, 2 * m_out - 2 * ks[0]) +
+        ALPHA_EPSILON; // The relevant alpha for the approximation
   }
 
   // For efficiency we only loop over s_{i} with possibly nonzero \sum_{s_{i+1}}
