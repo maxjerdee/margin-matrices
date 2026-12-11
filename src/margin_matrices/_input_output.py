@@ -11,6 +11,7 @@ from ._util import (
     _gale_ryser_check,
     _log_factorial,
     _log_factorial2,
+    _log_binom,
 )
 
 # Configure logging
@@ -446,11 +447,15 @@ def _hardcoded_count_check(
             return float("-inf")
 
         # Explicit case where each margin is 1, applies whether binary_matrix is True or False
-        if total == length:
+        if total == length and block_sums is None:
+            if diagonal_sum is not None and diagonal_sum != 0:
+                if verbose:
+                    logger.info("No matrices: all row sums are 1, so the (even) diagonal is 0.")
+                return float("-inf")
             if verbose:
                 logger.info("Hardcoded case: margin all 1s")
-            # Recursively can compute that there are n!/n!! possible matrices
-            return _log_factorial(length) - _log_factorial2(length)
+            # n!/n!! perfect matchings, each with length/2 unit entries of weight alpha
+            return _log_factorial(length) - _log_factorial2(length) + length / 2 * np.log(alpha)
 
         if binary_matrix:
             # Check the provided margin satisfies the Erdos-Gallai condition
@@ -480,7 +485,10 @@ def _hardcoded_count_check(
                     logger.info(
                         "Hardcoded case: no off-diagonal entries, unique matrix."
                     )
-                return 0.0  # log(1)
+                # Unique matrix A = diag(row_sums), weight prod_i C(k_i/2 + alpha - 1, alpha - 1)
+                return float(
+                    sum(_log_binom(k / 2 + alpha - 1, alpha - 1) for k in row_sums)
+                )
 
     else:  # Asymmetric matrix
         column_sums = np.array(column_sums, dtype=int)

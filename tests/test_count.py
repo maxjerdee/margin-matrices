@@ -104,3 +104,21 @@ def test_log_count_symmetric_binary_matrices():
     assert log_count_est == pytest.approx(
         log_count_true, abs=sigma_error * log_count_est_err
     )  # Chance that this just randomly fails
+
+
+def test_hardcoded_cases_include_alpha_weight():
+    import numpy as np
+    from math import lgamma
+
+    from margin_matrices import log_count, log_estimate
+
+    # all row sums 1: (n-1)!! perfect matchings, each of weight alpha^(n/2)
+    n, a = 6, 0.5
+    exact = np.log(15) + 3 * np.log(a)
+    assert log_count([1] * n, alpha=a)[0] == pytest.approx(exact)
+    assert log_estimate([1] * n, alpha=a) == pytest.approx(exact)
+    assert log_count([1] * n, diagonal_sum=2)[0] == -np.inf
+    # diagonal_sum == total: unique diagonal matrix, weight prod C(k/2 + a - 1, a - 1)
+    k, a = [4, 2, 2], 2.0
+    w = sum(lgamma(x / 2 + a) - lgamma(a) - lgamma(x / 2 + 1) for x in k)
+    assert log_estimate(k, diagonal_sum=8, alpha=a) == pytest.approx(w)
