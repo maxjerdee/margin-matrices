@@ -284,7 +284,13 @@ def _asymmetric_block_third_central_moment(
             return ((2 - 3 * length + length**2) * total * (depth**2 * length**2 - 3 * depth * length * total + 2 * total**2)) / (length**3 * (-2 + depth * length) * (-1 + depth * length))
 
 def _variance_third_central_moment_to_alpha_plus_minus(
-    variance: float, third_central_moment: float, total: int, length: int) -> tuple[float, float]:
+    variance: float,
+    third_central_moment: float,
+    total: int,
+    length: int,
+    allow_pseudo: bool = True,  # TODO: not yet used for the third-order matching
+    verbose: bool = False,
+) -> tuple[float, float]:
     """
     Convert variance and third central moment to Dirichlet-Multinomial parameters alpha_plus and alpha_minus.
 
@@ -719,7 +725,7 @@ def log_estimate(
             num_blocks = block_sums.shape[0]
             group_sizes = np.zeros(num_blocks, dtype=int)
             for block in index_partition:
-                group_sizes[block - 1] += 1
+                group_sizes[block] += 1  # index_partition is 0-indexed
             log_count_all = 0
             for r in range(num_blocks):
                 if block_diagonal_sums is not None:
@@ -890,17 +896,25 @@ def log_estimate(
         for r in range(num_blocks):
             row_sums_in_block = []
             for i, index in enumerate(index_partition):
-                if index - 1 == r:
+                if index == r:  # index_partition is 0-indexed
                     row_sums_in_block.append(row_sums[i])
+            block_total = int(np.sum(block_sums[r]))  # Total of the row sums in group r
+            block_length = int(group_sizes[r])
             if force_second_order:
-                alpha_matched = _variance_to_alpha(variances[r]) # TODO: Add the right total and length for the matching procedure
+                alpha_matched = _variance_to_alpha(
+                    variances[r],
+                    block_total,
+                    block_length,
+                    allow_pseudo=allow_pseudo,
+                    verbose=verbose,
+                )
                 log_P += _log_P_dirichlet_multinomial(row_sums_in_block, alpha_matched)
             else:
                 alpha_plus_matched, alpha_minus_matched = _variance_third_central_moment_to_alpha_plus_minus(
                     variances[r],
                     third_central_moments[r],
-                    total,
-                    length,
+                    block_total,
+                    block_length,
                     allow_pseudo=allow_pseudo,
                     verbose=verbose,
                 )
