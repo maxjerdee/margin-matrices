@@ -9,7 +9,8 @@ import tqdm
 
 from ._input_output import _check_arguments, _hardcoded_count_check, _simplify_input
 from ._util import _log_Dirichlet_multinomial_weight, _log_sum_exp
-from .sample import _importance_sample
+from .sample import _importance_sample, _use_rowwise
+from .sample_rowwise import log_weights_symmetric_rowwise
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -27,6 +28,8 @@ def log_count(
     error_target: float = 0.001,
     seed: int | None = None,
     timeout: float = 60.0,
+    sampler: str = "rowwise",
+    scoring: str = "mix3",
     verbose: bool = False,
 ) -> tuple[float, float]:
     """
@@ -56,9 +59,24 @@ def log_count(
         Seed for the random number generator. Defaults to None.
     timeout : float, optional
         Timeout in seconds. Defaults to 60.0.
+    sampler : str, optional
+        Importance sampler for symmetric non-negative integer matrices without a diagonal
+        constraint. "rowwise" (default) fills one row at a time, choosing each row's loops
+        together with its other entries; "legacy" first fixes the total number of loops, which
+        becomes very inefficient for heterogeneous row sums. Binary matrices and fixed diagonal
+        sums always use the legacy samplers.
+    scoring : str, optional
+        How the rowwise sampler scores the remaining matrix: "mix3" (default, 3-point mixture
+        of Dirichlet-multinomial-family distributions matched to two moments) or "dm" (single
+        Dirichlet-multinomial, second order; about 2x faster per sample, less robust).
     verbose : bool, optional
         Whether to print details of calculation. Defaults to False.
     """
+
+    if sampler not in ("rowwise", "legacy"):
+        raise ValueError("sampler must be 'rowwise' or 'legacy'")
+    if scoring not in ("mix3", "dm"):
+        raise ValueError("scoring must be 'mix3' or 'dm'")
 
     # Check input validity
     _check_arguments(
@@ -99,6 +117,12 @@ def log_count(
     # Use importance sampling to converge to the true count
     # Set seed if provided
     rng = np.random.default_rng(seed)
+
+    if _use_rowwise(sampler, column_sums, binary_matrix, diagonal_sum):
+        return _log_count_rowwise(
+            row_sums, alpha, rng, max_samples, error_target, timeout, scoring, verbose
+        )
+
 
     # Sample the matrices
     min_num_samples = 10  # Minimum number of samples to take
@@ -170,4 +194,48 @@ def log_count(
 
     if log_count_err_est == 0.0 and verbose:
         logger.warning("All sampled entropies are the same, reporting zero error.")
+    return (log_count_est, log_count_err_est)
+
+
+def _log_count_rowwise(
+    row_sums, alpha, rng, max_samples, error_target, timeout, scoring, verbose
+) -> tuple[float, float]:
+    """Adaptive importance-sampling estimate with the rowwise C++ sampler, drawn in batches."""
+    min_num_samples = 10
+    start_time = time.time()
+    log_weights = np.empty(0)
+    log_count_est, log_count_err_est = 0.0, np.inf
+    batch = min_num_samples
+    while len(log_weights) < max_samples:
+        remaining = timeout - (time.time() - start_time)
+        if remaining <= 0:
+            if verbose:
+                logger.info("Timeout reached.")
+            break
+        new = log_weights_symmetric_rowwise(
+            [int(k) for k in row_sums],
+            float(alpha),
+            int(rng.integers(0, 2**31 - 1)),
+            scoring,
+            int(min(batch, max_samples - len(log_weights))),
+            float(remaining),
+        )
+        log_weights = np.concatenate([log_weights, new])
+        finite = log_weights[np.isfinite(log_weights)]
+        if len(finite) == 0:
+            batch *= 2
+            continue
+        shift = finite.max()
+        w = np.exp(log_weights - shift)
+        log_count_est = float(np.log(w.mean()) + shift)
+        log_count_err_est = float(w.std() / np.sqrt(len(w)) / w.mean())
+        if verbose:
+            logger.info(
+                f"{len(w)} samples: log count {log_count_est:.4f} +/- {log_count_err_est:.4f}"
+            )
+        if len(w) >= min_num_samples and log_count_err_est < error_target:
+            break
+        batch = min(2 * batch, 1000)
+    if log_count_err_est == 0.0 and verbose:
+        logger.warning("All sampled weights are the same, reporting zero error.")
     return (log_count_est, log_count_err_est)

@@ -20,3 +20,11 @@ set_target_properties(
   sample_symmetric_binary PROPERTIES LIBRARY_OUTPUT_DIRECTORY
                          ${CMAKE_SOURCE_DIR}/src/margin_matrices)
 install(TARGETS sample_symmetric_binary DESTINATION ${SKBUILD_PROJECT_NAME})
+
+# Add the row-by-row sampler module
+pybind11_add_module(sample_rowwise MODULE src/sample_rowwise.cpp)
+target_compile_options(sample_rowwise PRIVATE -O3)
+set_target_properties(
+  sample_rowwise PROPERTIES LIBRARY_OUTPUT_DIRECTORY
+                         ${CMAKE_SOURCE_DIR}/src/margin_matrices)
+install(TARGETS sample_rowwise DESTINATION ${SKBUILD_PROJECT_NAME})

@@ -7,6 +7,7 @@ import numpy as np
 from numpy.typing import ArrayLike
 
 from ._input_output import _check_arguments, _hardcoded_count_check
+from .sample_rowwise import sample_symmetric_rowwise
 from .sample_symmetric import sample_symmetric
 from .sample_symmetric_binary import sample_symmetric_binary
 
@@ -18,6 +19,16 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 
+def _use_rowwise(sampler, column_sums, binary_matrix, diagonal_sum) -> bool:
+    """Whether the rowwise sampler applies (symmetric, non-binary, unconstrained diagonal)."""
+    return (
+        sampler == "rowwise"
+        and column_sums is None
+        and not binary_matrix
+        and diagonal_sum is None
+    )
+
+
 def _importance_sample(
     row_sums: list[int],
     column_sums: list[int] | None = None,
@@ -27,6 +38,8 @@ def _importance_sample(
     alpha: float = 1.0,
     seed: int | None = None,
     timeout: float = 60.0,
+    sampler: str = "rowwise",
+    scoring: str = "mix3",
     verbose: bool = False,
 ) -> tuple[float, float]:
     """
@@ -63,13 +76,18 @@ def _importance_sample(
 
     """
 
+    # Seeding the sampler
+    seed = int(np.random.default_rng().integers(2**30)) if seed is None else int(seed)
+
+    if _use_rowwise(sampler, column_sums, binary_matrix, diagonal_sum):
+        return sample_symmetric_rowwise(
+            [int(k) for k in row_sums], float(alpha), seed, scoring
+        )
+
     # Convert inputs to be read by the C++ code
     diagonal_sum = (
         diagonal_sum if diagonal_sum is not None else -1
     )  # -1 means no constraint
-
-    # Seeding the sampler
-    seed = int(np.random.default_rng().integers(2**30)) if seed is None else int(seed)
 
     # TODO: Pass timeout to C++ code and have it stop if it exceeds the timeout
 
@@ -155,6 +173,8 @@ def samples(
     importance_sample: bool = False,
     seed: int | None = None,
     timeout: float = 60.0,
+    sampler: str = "rowwise",
+    scoring: str = "mix3",
     verbose: bool = False,
 ) -> ArrayLike[ArrayLike] | ArrayLike[tuple[ArrayLike, float]]:
     """
@@ -188,6 +208,10 @@ def samples(
         Seed for the random number generator. Defaults to None.
     timeout : float, optional
         Timeout in seconds. Defaults to 60.0.
+    sampler : str, optional
+        "rowwise" (default) or "legacy" importance sampler; see `log_count`.
+    scoring : str, optional
+        "mix3" (default) or "dm" scoring for the rowwise sampler; see `log_count`.
     verbose : bool, optional
         Whether to print details of calculation. Defaults to False.
 
@@ -237,6 +261,12 @@ def samples(
         )
         raise ValueError("No matrices are possible with the given conditions.")
 
+    # Independent seeds for each importance sample (one seed used to be reused for all)
+    seed_rng = np.random.default_rng(seed)
+
+    def _next_seed() -> int:
+        return int(seed_rng.integers(0, 2**31 - 1))
+
     # Get an initial importance sample to seed the MCMC process
     initial_matrix, entropy = _importance_sample(
         row_sums=row_sums,
@@ -244,8 +274,10 @@ def samples(
         binary_matrix=binary_matrix,
         diagonal_sum=diagonal_sum,
         alpha=alpha,
-        seed=seed,
+        seed=_next_seed(),
         timeout=timeout,
+        sampler=sampler,
+        scoring=scoring,
         verbose=verbose,
     )
 
@@ -266,8 +298,10 @@ def samples(
                 binary_matrix=binary_matrix,
                 diagonal_sum=diagonal_sum,
                 alpha=alpha,
-                seed=seed,
+                seed=_next_seed(),
                 timeout=timeout,
+                sampler=sampler,
+                scoring=scoring,
                 verbose=verbose,
             )
             sample_entropy_tuples.append((sample, log_prob))
